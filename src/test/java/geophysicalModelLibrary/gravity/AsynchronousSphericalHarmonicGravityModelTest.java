@@ -6,10 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -344,12 +348,14 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 
 
 	/**
-	 * Tests that the recompute thread goes idle once it has caught up, rather than re-evaluating a point it has already
-	 * done.
+	 * Tests that the recompute thread goes idle once it has caught up,
+	 * rather than re-evaluating a point it has already done.
 	 * <p>
-	 * Nothing else here would notice the difference: the quantities would be right, only recomputed endlessly.
-	 * What it would cost is a processor burning continuously behind the caller's back.
-	 * On a small target, that is the whole budget.
+	 * Two things could go wrong, and only one of them shows up in the evaluation count.
+	 * The thread could re-evaluate a point it has already done, which the count catches.
+	 * It could also spin without evaluating anything, which the count cannot see at all:
+	 * the quantities would stay right while a processor burned continuously behind the caller's back.
+	 * On a small target, that is the whole budget, so the thread's own processor time is measured here too.
 	 */
 	@Test
 	void theRecomputeThreadGoesIdleWhenThereIsNothingToDo() throws IOException, InterruptedException
@@ -363,9 +369,18 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 			awaitPotential( cache , expectedPotential( far ) );
 
 			int settled = model.callCount.get();
-			Thread.sleep( 100L );
+			long idleMilliseconds = 100L;
+			long cpuBefore = recomputeThreadCpuNanos();
+			Thread.sleep( idleMilliseconds );
+			long cpuAfter = recomputeThreadCpuNanos();
+
 			assertEquals( settled , model.callCount.get() ,
 					"With no new position set, the recompute thread must not evaluate anything further." );
+			assumeTrue( cpuBefore >= 0L  &&  cpuAfter >= 0L , "Per-thread processor time is not measurable here." );
+			long usedMilliseconds = ( cpuAfter - cpuBefore ) / 1000000L;
+			assertTrue( usedMilliseconds < idleMilliseconds / 10L ,
+					"An idle recompute thread must not burn a processor: it used " + usedMilliseconds + " ms of "
+							+ idleMilliseconds + " ms." );
 		} finally {
 			cache.stop();
 		}
@@ -622,6 +637,28 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 		cache.setMinimumDistanceBetweenEvaluations( MINIMUM_DISTANCE_BETWEEN_EVALUATIONS );
 		cache.start();
 		return cache;
+	}
+
+
+	/**
+	 * Returns the processor time the evaluating thread has used, in [ns], or a negative value if it cannot be measured.
+	 *
+	 * @return	processor time used by the evaluating thread. [ns]
+	 */
+	private static long recomputeThreadCpuNanos()
+	{
+		ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+		if(  !threads.isThreadCpuTimeSupported()  ||  !threads.isThreadCpuTimeEnabled()  ) {
+			return -1L;
+		}
+		for( long id : threads.getAllThreadIds() ) {
+			ThreadInfo info = threads.getThreadInfo( id );
+			if(  info != null
+					&&  info.getThreadName().startsWith( "AsynchronousSphericalHarmonicGravityModel-recompute" )  ) {
+				return threads.getThreadCpuTime( id );
+			}
+		}
+		return -1L;
 	}
 
 
