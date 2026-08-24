@@ -381,18 +381,21 @@ public class WorldMagneticModel
 
 
 	////////////////////////////////////////////////////////////////
-	/// PRIVATE CONSTRUCTORS
+	/// PACKAGE CONSTRUCTORS
 	////////////////////////////////////////////////////////////////
 
 	/**
 	 * Constructs a {@link WorldMagneticModel} by loading the coefficients from a {@code .COF} stream, set to the model epoch.
 	 * <p>
 	 * The stream is read fully and {@link InputStream#close() closed} before this constructor returns.
+	 * <p>
+	 * It is visible to the package so that a class in it can extend this model.
+	 * Outside the package, use {@link #fromFilePath(String)} or {@link #fromInputStream(InputStream)}.
 	 *
 	 * @param input		stream that provides the {@code .COF} contents.
 	 * @throws IOException	if the stream cannot be read, or the {@code .COF} contents are malformed.
 	 */
-	private WorldMagneticModel( InputStream input ) throws IOException
+	WorldMagneticModel( InputStream input ) throws IOException
 	{
 		double parsedEpoch;
 		String parsedModelName;
