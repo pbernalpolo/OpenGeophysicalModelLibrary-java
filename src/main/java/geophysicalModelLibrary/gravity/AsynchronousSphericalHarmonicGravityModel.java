@@ -27,7 +27,7 @@ import numericalLibrary.types.Vector3;
  * <p>
  * How far behind is set by {@link #setMinimumDistanceBetweenEvaluations(double)}.
  * A point is evaluated only once it has moved more than that from the one the stored quantities belong to.
- * The larger it is, the fewer evaluations happen, and the further behind the answers sit.
+ * The larger the distance, the fewer evaluations happen, and the further behind the answers sit.
  * Near zero, the thread evaluates without pause, and occupies a core permanently.
  * <p>
  * Only the first {@link #setPosition(Vector3)} after {@link #start()} evaluates before returning.
@@ -68,21 +68,8 @@ public final class AsynchronousSphericalHarmonicGravityModel
 	 * Distance a point may move before the decorated model is evaluated again [m].
 	 * Used until {@link #setMinimumDistanceBetweenEvaluations(double)} says otherwise.
 	 * <p>
-	 * It is chosen so that no quantity is visibly affected.
-	 * That means choosing it for the most sensitive quantity.
-	 * They are not equally sensitive: each error grows linearly with the distance,
-	 * but the gravity vector is some two orders of magnitude more sensitive than the undulation.
-	 * The reason is that the vector <i>rotates</i> as the point moves.
-	 * <p>
-	 * Measured against EGM2008 at its full degree, along a ground track:
-	 * <pre>
-	 *   distance between evaluations      max gravity vector error      max undulation error
-	 *                       100 m            0.000078 m/s^2                    0.2 mm
-	 *                       250 m            0.000310 m/s^2                    1.0 mm
-	 *                      1000 m            0.001474 m/s^2                    4.4 mm
-	 *                      5000 m            0.007672 m/s^2                   17.4 mm
-	 * </pre>
-	 * A caller that only wants the undulation can loosen this by an order of magnitude.
+	 * It is chosen so that no quantity is visibly affected, which means choosing it for the most sensitive one.
+	 * See {@link #setMinimumDistanceBetweenEvaluations(double)} for what other distances cost.
 	 */
 	private static final double DEFAULT_MINIMUM_DISTANCE_BETWEEN_EVALUATIONS = 100.0;
 
@@ -277,8 +264,19 @@ public final class AsynchronousSphericalHarmonicGravityModel
 	 * <p>
 	 * This is the one knob that trades evaluations for accuracy.
 	 * The error of every quantity grows linearly with this distance.
-	 * The gravity vector is about two orders of magnitude more sensitive to it than the geoid undulation,
-	 * so the right value depends on which quantity is read, and how precisely.
+	 * The quantities are not equally sensitive to it, though.
+	 * The gravity vector is about two orders of magnitude more sensitive than the geoid undulation,
+	 * because the vector <i>rotates</i> as the point moves.
+	 * So the right value depends on which quantity is read, and how precisely.
+	 * Measured against EGM2008 at its full degree, along a ground track:
+	 * <pre>
+	 *   distance between evaluations      max gravity vector error      max undulation error
+	 *                       100 m            0.000078 m/s^2                    0.2 mm
+	 *                       250 m            0.000310 m/s^2                    1.0 mm
+	 *                      1000 m            0.001474 m/s^2                    4.4 mm
+	 *                      5000 m            0.007672 m/s^2                   17.4 mm
+	 * </pre>
+	 * A caller that only wants the undulation can loosen this by an order of magnitude.
 	 * <p>
 	 * It takes effect on the next {@link #setPosition(Vector3)}.
 	 * The stored quantities are left alone, so shortening it does not evaluate anything by itself.
