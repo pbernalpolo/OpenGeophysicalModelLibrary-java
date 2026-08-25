@@ -49,6 +49,7 @@ import numericalLibrary.types.Vector3;
  * This decorator may be used from several threads at once.
  */
 public final class AsynchronousWorldMagneticModel
+	implements MagneticFieldModel
 {
 	////////////////////////////////////////////////////////////////
 	/// PRIVATE CONSTANTS
@@ -144,7 +145,7 @@ public final class AsynchronousWorldMagneticModel
 	////////////////////////////////////////////////////////////////
 
 	/**
-	 * Sets the position at which the magnetic field is evaluated.
+	 * {@inheritDoc}
 	 * <p>
 	 * Unlike {@link WorldMagneticModel#setPosition(Vector3)}, this does not evaluate anything unless it has to.
 	 * The decorated model is evaluated on the first call.
@@ -188,7 +189,10 @@ public final class AsynchronousWorldMagneticModel
 
 
 	/**
-	 * Returns the magnetic field of the last completed evaluation [T].
+	 * {@inheritDoc}
+	 * <p>
+	 * Note that since the class evaluates in a separate thread, the returned magnetic field vector correspond to the last evaluation;
+	 * not necessarily to the last set position.
 	 * <p>
 	 * Unlike {@link WorldMagneticModel#getMagneticField()}, the instance returned is not reused.
 	 * Each evaluation publishes a new one, and one already handed out is never modified afterwards.

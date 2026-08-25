@@ -15,19 +15,19 @@ public interface GravityModel
     ////////////////////////////////////////////////////////////////
     
 	/**
-	 * Sets the position at which the {@link GravityModel} will be evaluated.
+	 * Sets the position at which the {@link GravityModel} will be evaluated. [m]
 	 * 
-	 * @param position	position at which the {@link GravityModel} will be evaluated.
+	 * @param position	position at which the {@link GravityModel} will be evaluated. [m]
 	 * 
-	 * @see #acceleration()
+	 * @see #getGravityVector()
 	 */
 	public void setPosition( Vector3 position );
 	
 	
 	/**
-	 * Returns the gravitational acceleration resulting from evaluating the {@link GravityModel} at the established position.
+	 * Returns the gravitational acceleration resulting from evaluating the {@link GravityModel} at the established position. [m/s^2]
 	 * 
-	 * @return	gravitational acceleration resulting from evaluating the {@link GravityModel} at the established position.
+	 * @return	gravitational acceleration resulting from evaluating the {@link GravityModel} at the established position. [m/s^2]
 	 * 
 	 * @see #setPosition(Vector3)
 	 */

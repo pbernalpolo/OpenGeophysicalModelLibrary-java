@@ -43,6 +43,7 @@ import numericalLibrary.types.Vector3;
  * (-1)^m sqrt( 4 pi ( 2 - delta_{m0} ) / ( 2 n + 1 ) ) .
  */
 public class WorldMagneticModel
+	implements MagneticFieldModel
 {
 	////////////////////////////////////////////////////////////////
 	/// CONSTANTS
@@ -250,8 +251,7 @@ public class WorldMagneticModel
 
 
 	/**
-	 * Sets the position at which the magnetic field is evaluated.
-	 * Then computes the field from {@code B = -grad V}.
+	 * {@inheritDoc}
 	 * <p>
 	 * The position is expressed in the Earth-fixed Cartesian frame in which the coefficients are defined.
 	 * The result is available through {@link #getMagneticField()} in the same frame.
@@ -341,8 +341,9 @@ public class WorldMagneticModel
 
 
 	/**
-	 * Returns the magnetic field at the position set with {@link #setPosition(Vector3)},
-	 * in the same Earth-fixed Cartesian frame as the position.
+	 * {@inheritDoc}
+	 * <p>
+	 * The magnetif field is expressed in the same Earth-fixed Cartesian frame as the set position.
 	 * The same {@link Vector3} instance is returned on every call. [T]
 	 *
 	 * @return	magnetic field. [T]

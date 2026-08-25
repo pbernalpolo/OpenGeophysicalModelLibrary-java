@@ -59,6 +59,7 @@ import numericalLibrary.types.Vector3;
  * This decorator may be used from several threads at once.
  */
 public final class AsynchronousSphericalHarmonicGravityModel
+	implements CelestialBodyGravityModel
 {
 	////////////////////////////////////////////////////////////////
 	/// PRIVATE CONSTANTS
@@ -154,7 +155,7 @@ public final class AsynchronousSphericalHarmonicGravityModel
 	////////////////////////////////////////////////////////////////
 
 	/**
-	 * Sets the position at which the gravity model is evaluated.
+	 * {@inheritDoc}
 	 * <p>
 	 * Unlike {@link SphericalHarmonicGravityModel#setPosition(Vector3)}, this does not evaluate anything unless it has to.
 	 * The decorated model is evaluated on the first call.
@@ -198,7 +199,10 @@ public final class AsynchronousSphericalHarmonicGravityModel
 
 
 	/**
-	 * Returns the gravity vector of the last completed evaluation [m/s^2].
+	 * {@inheritDoc}
+	 * <p>
+	 * Note that since the class evaluates in a separate thread, the returned gravity vector correspond to the last evaluation;
+	 * not necessarily to the last set position.
 	 * <p>
 	 * Unlike {@link SphericalHarmonicGravityModel#getGravityVector()}, the instance returned is not reused.
 	 * Each evaluation publishes a new one, and one already handed out is never modified afterwards.
@@ -238,9 +242,7 @@ public final class AsynchronousSphericalHarmonicGravityModel
 
 
 	/**
-	 * Returns the geoid undulation  N  of the last completed evaluation [m].
-	 *
-	 * @return	geoid undulation  N . [m]
+	 * {@inheritDoc}
 	 */
 	public double getGeoidUndulation()
 	{

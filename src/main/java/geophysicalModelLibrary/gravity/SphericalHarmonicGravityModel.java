@@ -40,7 +40,7 @@ import numericalLibrary.types.Vector3;
  * The position and the returned gravity vector are expressed in the Earth-fixed Cartesian frame in which the coefficients are defined.
  */
 public abstract class SphericalHarmonicGravityModel
-	implements GravityModel
+	implements CelestialBodyGravityModel
 {
 	////////////////////////////////////////////////////////////////
 	/// PRIVATE VARIABLES
@@ -215,7 +215,7 @@ public abstract class SphericalHarmonicGravityModel
 
 
 	/**
-	 * Sets the position at which the gravitational potential and the gravity vector are evaluated.
+	 * {@inheritDoc}
 	 * <p>
 	 * The position is expressed in the Earth-fixed Cartesian frame in which the model coefficients are defined.
 	 * After calling this method, the results are available through {@link #getGravitationalPotential()} and {@link #getGravityVector()}.
@@ -320,7 +320,7 @@ public abstract class SphericalHarmonicGravityModel
 
 
 	/**
-	 * Returns the gravity vector in [m/s^2] at the position set with {@link #setPosition(Vector3)}.
+	 * {@inheritDoc}
 	 * <p>
 	 * The vector is the gradient of the gravitational potential (i.e. the Newtonian gravitational attraction)
 	 * expressed in the same Earth-fixed Cartesian frame as the position. It does not include the centrifugal term.
@@ -380,10 +380,7 @@ public abstract class SphericalHarmonicGravityModel
 
 
 	/**
-	 * Returns the geoid undulation  N  in [m] at the position set with {@link #setPosition(Vector3)}:
-	 * the height of the geoid above the reference ellipsoid.
-	 * It is what relates the ellipsoidal height  h  to the <i>orthometric</i> height (height above mean sea level):
-	 * h = H + N .
+	 * {@inheritDoc}
 	 * <p>
 	 * <b>Approximation.</b> From the spherical harmonic coefficients alone one can compute the disturbing potential, and
 	 * hence the height anomaly {@code zeta} (see {@link #getHeightAnomaly()}), but not the rigorous geoid undulation: the
