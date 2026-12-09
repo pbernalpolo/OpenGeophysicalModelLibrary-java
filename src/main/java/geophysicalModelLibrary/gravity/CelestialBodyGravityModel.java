@@ -1,6 +1,7 @@
 package geophysicalModelLibrary.gravity;
 
 
+import geophysicalModelLibrary.referenceSystems.GeodeticReferenceSystem;
 import numericalLibrary.types.Vector3;
 
 
@@ -24,5 +25,15 @@ public interface CelestialBodyGravityModel
 	 * @return	geoid undulation  N  [m].
 	 */
 	public double getGeoidUndulation();
-    
+
+
+	/**
+	 * Returns the geodetic reference system whose ellipsoid the geoid undulation is referred to (see {@link #getGeoidUndulation()}).
+	 * <p>
+	 * An ellipsoidal height combined with the geoid undulation should be measured from the ellipsoid of this reference system.
+	 *
+	 * @return	geodetic reference system in use.
+	 */
+	public GeodeticReferenceSystem referenceSystem();
+
 }
