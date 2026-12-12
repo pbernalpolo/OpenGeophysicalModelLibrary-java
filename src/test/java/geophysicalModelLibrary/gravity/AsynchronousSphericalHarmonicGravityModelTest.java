@@ -9,8 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PrintStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
@@ -18,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -164,6 +167,7 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 		cache.setPosition( shifted( INITIAL_POSITION , 100.0 ) );
 		awaitCallCount( model , 2 );
 
+		cache.setMaximumDistanceBetweenEvaluations( 1.0e6 );
 		cache.setMinimumDistanceBetweenEvaluations( 1.0e5 );
 		cache.setPosition( shifted( INITIAL_POSITION , 5.0e4 ) );
 		Thread.sleep( 50L );
@@ -171,6 +175,117 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 		cache.stop();
 	}
 
+
+	/**
+	 * Tests that a jump is evaluated before the call returns, so that the getters never answer for a distant point.
+	 */
+	@Test
+	void aJumpIsEvaluatedBeforeReturning() throws IOException
+	{
+		ControllableModel model = new ControllableModel();
+		AsynchronousSphericalHarmonicGravityModel cache = build( model );
+		try {
+			cache.setPosition( INITIAL_POSITION );
+			Vector3 jumped = shifted( INITIAL_POSITION , 2.0 * cache.maximumDistanceBetweenEvaluations() );
+			cache.setPosition( jumped );
+			assertEquals( 2 , model.callCount.get() , "The jump must be evaluated." );
+			assertEquals( expectedPotential( jumped ) , cache.getGravitationalPotential() , 0.0 ,
+					"The getters must answer for the jump right away." );
+		} finally {
+			cache.stop();
+		}
+	}
+
+
+	/**
+	 * Tests that every jump prints a warning, and that a position beyond the minimum distance but not a jump does not.
+	 */
+	@Test
+	void everyJumpPrintsAWarning() throws IOException
+	{
+		ControllableModel model = new ControllableModel();
+		AsynchronousSphericalHarmonicGravityModel cache = build( model );
+		ByteArrayOutputStream printed = new ByteArrayOutputStream();
+		PrintStream standardOutput = System.out;
+		try {
+			cache.setPosition( INITIAL_POSITION );
+			System.setOut( new PrintStream( printed , true , "UTF-8" ) );
+			cache.setPosition( shifted( INITIAL_POSITION , 1.5 * MINIMUM_DISTANCE_BETWEEN_EVALUATIONS ) );
+			cache.setPosition( shifted( INITIAL_POSITION , 2.0 * cache.maximumDistanceBetweenEvaluations() ) );
+			cache.setPosition( INITIAL_POSITION );
+		} finally {
+			System.setOut( standardOutput );
+			cache.stop();
+		}
+		assertEquals( 2 , occurrencesOf( "Warning: AsynchronousSphericalHarmonicGravityModel:" , printed.toString( "UTF-8" ) ) ,
+				"Every jump, there and back, must print a warning, and nothing else may." );
+	}
+
+
+	/**
+	 * Tests that an evaluation under way when a jump arrives is not published over the jump.
+	 * <p>
+	 * The jump waits for that evaluation to finish, and is published after it.
+	 * The recompute thread must then leave the jump in place, rather than evaluate anything older over it.
+	 */
+	@Test
+	void aJumpIsNotOverwrittenByAnEvaluationUnderWay() throws IOException , InterruptedException
+	{
+		ControllableModel model = new ControllableModel();
+		AsynchronousSphericalHarmonicGravityModel cache = build( model );
+		try {
+			cache.setPosition( INITIAL_POSITION );
+
+			// Hold the recompute thread inside the model, with a point that is not a jump.
+			model.blockOn = new CountDownLatch( 1 );
+			cache.setPosition( shifted( INITIAL_POSITION , 1.5 * MINIMUM_DISTANCE_BETWEEN_EVALUATIONS ) );
+			awaitCallCount( model , 2 );
+
+			// The jump has to wait for the evaluation under way, so it is set from a thread of its own.
+			Vector3 jumped = shifted( INITIAL_POSITION , 2.0 * cache.maximumDistanceBetweenEvaluations() );
+			Thread jumper = new Thread( () -> cache.setPosition( jumped ) );
+			jumper.setDaemon( true );
+			jumper.start();
+			Thread.sleep( 50L );
+			model.blockOn.countDown();
+			jumper.join( TIMEOUT_MILLISECONDS );
+
+			assertEquals( expectedPotential( jumped ) , cache.getGravitationalPotential() , 0.0 ,
+					"The jump must be published after the evaluation under way." );
+			Thread.sleep( 100L );
+			assertEquals( 3 , model.callCount.get() , "Nothing may be evaluated after the jump." );
+			assertEquals( expectedPotential( jumped ) , cache.getGravitationalPotential() , 0.0 ,
+					"Nothing may be published over the jump." );
+		} finally {
+			cache.stop();
+		}
+	}
+
+
+	/**
+	 * Tests that the maximum distance between evaluations can be changed while the model is in use.
+	 * The new value must take effect immediately.
+	 */
+	@Test
+	void theMaximumDistanceCanBeChangedWhileInUse() throws IOException
+	{
+		ControllableModel model = new ControllableModel();
+		AsynchronousSphericalHarmonicGravityModel cache = build( model );
+		try {
+			cache.setPosition( INITIAL_POSITION );
+			cache.setMaximumDistanceBetweenEvaluations( 2.0 * MINIMUM_DISTANCE_BETWEEN_EVALUATIONS );
+			assertEquals( 2.0 * MINIMUM_DISTANCE_BETWEEN_EVALUATIONS , cache.maximumDistanceBetweenEvaluations() , 0.0 ,
+					"Configured distance." );
+
+			Vector3 jumped = shifted( INITIAL_POSITION , 3.0 * MINIMUM_DISTANCE_BETWEEN_EVALUATIONS );
+			cache.setPosition( jumped );
+			assertEquals( 2 , model.callCount.get() , "3000 m is beyond the configured 2000 m." );
+			assertEquals( expectedPotential( jumped ) , cache.getGravitationalPotential() , 0.0 ,
+					"A jump must be evaluated before returning." );
+		} finally {
+			cache.stop();
+		}
+	}
 
 	/**
 	 * Tests that every quantity comes from the same evaluation.
@@ -405,6 +520,9 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 		try {
 			cache.setPosition( INITIAL_POSITION );
 			model.workMilliseconds = 1L;
+			// The positions run far ahead of the slow evaluations on purpose. That is not a jump, so none may be taken
+			// for one.
+			cache.setMaximumDistanceBetweenEvaluations( 1.0e9 );
 
 			Vector3 position = INITIAL_POSITION;
 			for( int i=1; i<=callCount; i++ ) {
@@ -603,6 +721,29 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 
 
 	/**
+	 * Tests that the maximum distance must be larger than the minimum one, and the minimum smaller than the maximum.
+	 * <p>
+	 * Otherwise every evaluation would be taken for a jump.
+	 */
+	@Test
+	void distancesThatDoNotLeaveRoomBetweenThemAreRejected() throws IOException
+	{
+		ControllableModel model = new ControllableModel();
+		AsynchronousSphericalHarmonicGravityModel cache = new AsynchronousSphericalHarmonicGravityModel( model );
+		double minimum = cache.minimumDistanceBetweenEvaluations();
+		assertThrows( IllegalArgumentException.class , () -> cache.setMaximumDistanceBetweenEvaluations( minimum ) ,
+				"A maximum equal to the minimum." );
+		assertThrows( IllegalArgumentException.class , () -> cache.setMaximumDistanceBetweenEvaluations( 0.5 * minimum ) ,
+				"A maximum smaller than the minimum." );
+		assertThrows( IllegalArgumentException.class , () -> cache.setMaximumDistanceBetweenEvaluations( Double.NaN ) ,
+				"NaN." );
+		double maximum = cache.maximumDistanceBetweenEvaluations();
+		assertThrows( IllegalArgumentException.class , () -> cache.setMinimumDistanceBetweenEvaluations( maximum ) ,
+				"A minimum equal to the maximum." );
+	}
+
+
+	/**
 	 * Tests that what does not depend on the evaluation point is passed straight through to the decorated model.
 	 */
 	@Test
@@ -676,6 +817,19 @@ public class AsynchronousSphericalHarmonicGravityModelTest
 			}
 		}
 		return count;
+	}
+
+
+	/**
+	 * Returns how many times a text occurs in another one.
+	 *
+	 * @param text		text to count.
+	 * @param within	text to count it in.
+	 * @return	number of occurrences.
+	 */
+	private static int occurrencesOf( String text , String within )
+	{
+		return ( within.split( Pattern.quote( text ) , -1 ).length - 1 );
 	}
 
 
